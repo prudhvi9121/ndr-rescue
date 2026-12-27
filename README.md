@@ -1,79 +1,115 @@
 # NDR Rescue
 
-A local, read-only dashboard for Dellivery's failed deliveries. Phase 1 covers importing open non-delivery reports (NDRs) and inspecting them. See [architecture](ARCHITECTURE.md) and [discovery](docs/discovery.md).
+NDR Rescue helps an operations desk resolve failed deliveries. Each non-delivery report (NDR) starts a conversation about a particular delivery attempt. The agent asks what the customer wants, checks the proposed change, and verifies the transport management system (TMS) record before reporting success.
 
-## Start on the prepared machine
+[Discovery and pilot measures](docs/discovery.md) · [Architecture, data model and trade-offs](ARCHITECTURE.md) · [Evaluation API](#evaluation-api)
 
-Open this repository in your editor. Open two PowerShell terminals in its root. These instructions use Python, uv, Node.js 24 and npm. No cloud database, model key or login is required.
+## Test access
 
-**1. Start the API in terminal A.** Leave it running. The API reads the local database.
+Open the live link supplied separately to the panel. Select **Agent** for the queue, chat, takeover and shipment timelines. **Supervisor** adds analytics. **Admin** also manages staff. Use **Switch role** between checks. The hosted sandbox uses role buttons without a password. Anyone with the link can act as an administrator, so use synthetic data only. A local install starts with private staff sign-in.
+
+1. In **Deliveries**, filter for a customer who was unreachable or requested a later delivery. Open the tracking number (AWB) and inspect the timeline.
+2. Start a chat for an eligible open report. Request an available date and slot, such as “tomorrow evening” when tomorrow is a delivery day. The service uses India time and excludes Sundays. Check the proposal before confirming. Confirmation changes the sandbox.
+3. Refresh the timeline and look for one scheduled attempt. A booking alone does not count as a rescued delivery.
+4. Review saved transcripts in **Conversations**. On a separate active case, try human takeover. As Supervisor, open analytics and select **Check TMS** to refresh delivery evidence.
+
+## Feature status
+
+| Area | Implementation and limits |
+| --- | --- |
+| TMS integration | Paginated import, paced requests, bounded retries, idempotency keys and read-back. The queue is a snapshot. Refresh the import to reconcile closed cases. |
+| Conversation agent | English, Hinglish, Hindi and Tamil. Handles rescheduling, address and landmark correction with pincode checks, COD-to-prepaid requests and confirmed return to origin. Address correction and booking require separate confirmations. The TMS handles payment links and settlement. |
+| Follow-up | Web chat supports automatic first contact, one reminder and escalation. New automatic outreach is paused on the hosted sandbox. Set `AUTO_OUTREACH=1` before startup to monitor new failures in your own tenant. There is no outbound voice or SMS service. |
+| Operations | Queue filters, historical conversations, staff takeover, per-shipment timelines, contacted and resolved counts, rescue percentage, resolution time and cost estimates. A rescue requires delivery evidence after a recovery action. |
+| Safeguards | STOP suppresses further messaging. Refusals and abuse follow bounded response rules. The agent cannot authorize discounts or refunds. Only allowlisted words can reach the optional local model. Address drafts are encrypted. |
+| Evaluation | Both grading routes are enabled on the submitted deployment. The offline harness covers 300 examples. Brand-specific configuration and voice calls are outside this pilot. |
+
+## Run locally
+
+Use Python 3.11 or newer, uv, Node.js 24 and npm. Run these PowerShell commands from the repository root. Use a dedicated synthetic tenant from the [organizer's TMS sandbox](https://d2fx6o52qv8n2b.cloudfront.net/). Never commit a key, an address encryption key, a database or the supplied pilot pack.
+
+### 1. Install and configure
 
 ```powershell
 Set-Location backend
-uv run --frozen uvicorn app.main:app --reload
+uv sync --frozen
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-Open [health](http://127.0.0.1:8000/api/health) and look for `{"status":"ok"}`. Explore the routes at [FastAPI docs](http://127.0.0.1:8000/docs).
-
-**2. Start React in terminal B.** Leave this running too.
+Set `TMS_API_KEY` in the local `backend/.env` using your sandbox key. To create a fresh tenant instead, run the following once from `backend` with a blank key in the copied file. The command keeps the key out of terminal output.
 
 ```powershell
-Set-Location frontend
-npm.cmd run dev
+if ((Get-Content .env) -ccontains 'TMS_API_KEY=') {
+    $tenant = Invoke-RestMethod -Method Post -Uri 'https://d2fx6o52qv8n2b.cloudfront.net/v1/sandbox/tenants' -ContentType 'application/json' -Body '{"name":"ndr-rescue-local"}'
+    if (!$tenant.api_key) { throw 'Missing TMS key' }
+    $lines = Get-Content .env | ForEach-Object { if ($_ -ceq 'TMS_API_KEY=') { "TMS_API_KEY=$($tenant.api_key)" } else { $_ } }
+    $lines | Set-Content .env -Encoding ascii
+    Remove-Variable tenant, lines
+}
 ```
 
-**3. Try the [dashboard](http://127.0.0.1:5173/).** Pick Unreachable. Click a tracking number (AWB). Check the attempt and language. Close the dialog, search for a brand and clear filters. The totals above the table describe the entire snapshot. The heading above the rows counts matches.
+See [backend/.env.example](backend/.env.example) for all options. Keep `SANDBOX_ROLE_PICKER=0` for private access. The optional Ollama integration handles indirect time phrases. Set `OLLAMA_MODEL=` to disable it. Local SQLite storage and the address draft key are created as needed.
 
-Stop each server with Ctrl+C. If the ports are occupied, check whether the app is already running.
+### 2. Start the backend
 
-## Get a fresh snapshot
-
-From the repository root in a separate terminal, run the following once. Allow a few minutes for 40 pages and retries. Use one importer at a time per key.
+From `backend`, run the first two commands on initial setup. The importer reads live pages with rate limiting and may take several minutes. Choose your own password at the prompts.
 
 ```powershell
-Set-Location backend
 uv run --frozen python -m app.sync
+uv run --frozen python -m app.accounts create admin --role admin
+uv run --frozen python -m uvicorn app.main:app --no-access-log
 ```
 
-After the success message, click **Reload snapshot**. That button reads the local database. Only the sync command calls the sandbox. A failed sync leaves the last successful snapshot in place. Check the key for a 401 error and wait before trying another sync after a 429.
+Check [API health](http://127.0.0.1:8000/api/health). Leave this terminal running.
 
-## First install on a fresh clone only
+### 3. Start the dashboard
 
-From the root, install dependencies. The lockfiles reproduce the versions.
+In a second terminal at the repository root, run the following.
 
 ```powershell
 Set-Location frontend
 npm.cmd ci
-Set-Location ../backend
-uv sync --frozen
+npm.cmd run dev
 ```
 
-A clone has no credentials. If you already have a key, copy `.env.example` to `.env` in backend and set TMS_API_KEY there. Otherwise, the following PowerShell block creates a new test tenant in the [organizers' sandbox](https://d2fx6o52qv8n2b.cloudfront.net/) and saves its key locally. Skip this block on a configured machine.
+Open [the dashboard](http://127.0.0.1:5173/) and sign in with your local account. Use **Staff** to create other roles.
 
-```powershell
-if (!(Test-Path .env)) {
-    $tenant = Invoke-RestMethod -Method Post -Uri 'https://d2fx6o52qv8n2b.cloudfront.net/v1/sandbox/tenants' -ContentType 'application/json' -Body '{"name":"ndr-rescue-local"}'
-    if (!$tenant.api_key) { throw 'Missing sandbox key' }
-    "TMS_API_KEY=$($tenant.api_key)" | Set-Content .env -Encoding ascii
-}
-uv run --frozen python -m app.sync
-```
+## Evaluation API
 
-Return to the repository root and follow steps 1–3. Keep the API on loopback. Never publish .env, queue.sqlite or the raw pilot pack. There are no test logins yet.
+Set `EVAL_ENABLED=1` and restart the backend to register both routes locally. The grader sends JSON without a staff login. Use the key belonging to the requested shipment. Each response message has only a `text` field.
 
-## Checks
+| POST path | Request | Successful response shape |
+| --- | --- | --- |
+| `/api/eval/conversations` | `{"awb":"<awb>","tms_api_key":"<key>"}` | `{"conversation_id":"<id>","messages":[{"text":"..."}]}` |
+| `/api/eval/conversations/{id}/messages` | `{"text":"Tomorrow evening"}` | `{"messages":[{"text":"..."}]}` |
 
-From the root, run offline tests and a frontend build.
+Keep the returned ID private. A silent turn returns `{"messages":[]}`. After an ambiguous write, retry the same turn with the same ID to allow reconciliation. Sessions are in memory, expire after two idle hours or a restart, and stay separate from dashboard analytics. Disable access and body logging.
+
+## Tests and pilot replay
+
+From the repository root, run the offline checks. The replay command requires the organizer's original JSONL file outside this repository. Replace the example path.
 
 ```powershell
 Set-Location backend
-uv run --frozen pytest -q
+uv run --frozen python -m pytest -q
+uv run --frozen python -m app.evaluate "C:\pilot\sample_conversations.jsonl" --report ../pilot-results.json
 Set-Location ../frontend
+node --test tests/session.test.mjs
 npm.cmd run build
 ```
 
-## Status and AI usage
+All 300 supplied examples passed the offline replay with simulated TMS responses and a fixed reference date. This measures agreement on the provided examples. On 27 December 2026, four live sandbox rescheduling conversations on Railway, one per supported language, each produced exactly one scheduled event after repeated confirmation. Lost responses were tested in simulation.
 
-- Working locally — paginated reads, retries, request pacing, sanitized local storage, failure filters, shipment or brand search, details and dashboard pagination.
-- Planned — customer chat, agent, automated polling, reminders, write-backs, takeover, metrics, evaluation endpoints, authentication and deployment.
-- Codex assisted with interpreting the pilot pack, designing the system, implementing the Phase 1 code and docs, and checking the sandbox, dashboard and tests. No runtime AI model is connected. Review each file and keep this log current before submission.
+## Deployment
+
+The [Dockerfile](Dockerfile) builds the React frontend and serves it with FastAPI in one Railway service. Use one worker and one replica, generate the HTTPS domain and mount a persistent volume at `/data`. Provide `TMS_API_KEY` and a stable, privately generated Fernet `ADDRESS_KEY` through service variables. Keep both outside the image. The entry point imports the first snapshot and serves `/api/health` for monitoring. Reuse the same volume and encryption key on redeployment.
+
+Set `EVAL_ENABLED=1` for grading. Only set `SANDBOX_ROLE_PICKER=1` for a disposable sandbox where every visitor may have full admin privileges. The image defaults to paused outreach, private sign-in, disabled evaluation and no local model. For a private deployment, provision staff using the account command inside the running service.
+
+## AI usage log
+
+| Stage | Assistance and checks |
+| --- | --- |
+| Discovery and design | OpenAI Codex helped interpret the pilot brief, define metrics and plan the workflow. Scope and assumptions are documented in the discovery note. |
+| Implementation | Codex assisted with FastAPI, React, TMS integration, agent rules, approved multilingual replies, access controls and the evaluation harness. The optional local model proposes a slot. Server code validates and writes each action. |
+| Verification and delivery | Codex assisted with automated tests, pilot replay, live sandbox checks, Railway deployment, documentation and repository preparation. The hosted pilot uses deterministic rules with the local model disabled. |

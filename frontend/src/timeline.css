@@ -1,0 +1,49 @@
+dialog .history-button:not(.compact) {width:100%;justify-content:center;min-height:43px;margin-bottom:10px;color:var(--emphasis)}
+.chat-head .history-button.compact {padding:7px;margin-left:auto}
+.chat-head .history-button.compact + button {margin-left:0;padding:7px}
+dialog.history-dialog {width:min(570px,95vw);padding:0;max-height:92dvh;overflow:auto}
+.history-dialog[open] {display:flex;flex-direction:column}
+.history-heading,.history-heading h2,.history-summary,.history-tabs,.history-form {display:flex;align-items:center;gap:10px}
+.history-heading,.history-summary {justify-content:space-between;padding:16px 22px}
+.history-heading {border-bottom:1px solid var(--border)}
+.history-heading h2 svg {color:var(--emphasis)}
+.history-heading button {padding:6px;border:0}
+.history-form {padding:16px 22px 0}
+.history-form input {border:1px solid var(--field);border-radius:8px;min-width:0;padding:8px 11px;flex:1;font-size:13px}
+
+.history-summary {padding-bottom:5px}
+.history-summary strong {letter-spacing:-.25px;font-size:16px;overflow-wrap:anywhere}
+.history-summary button {flex-shrink:0;color:var(--emphasis)}
+.history-dialog .history-checked,.history-dialog .history-error {margin:0 22px;font-size:12px}
+.history-dialog .history-error {margin-top:7px}
+.history-tabs {padding:14px 22px 10px;gap:3px;flex-wrap:wrap;border-bottom:1px solid var(--border)}
+.history-tabs button {padding:6px 10px;color:var(--muted);border:none;font-size:12px}
+.history-tabs button[aria-pressed=true] {background:var(--wash);color:var(--emphasis)}
+.history-tabs span {margin-left:auto;color:var(--muted);font-size:12px}
+.history-scroll {overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;outline-offset:-3px}
+.history-empty {padding:20px 22px}
+.event-list {padding:0 12px 22px 22px}
+.event-list h3 {display:flex;align-items:baseline;flex-wrap:wrap;gap:6px;padding:17px 0 10px;color:#28251f;font-size:12px;font-weight:660}
+.event-list small {font-size:11px;font-weight:440;color:var(--muted)}
+.shipment-event {display:grid;grid-template-columns:32px minmax(0,1fr) auto;align-items:start;gap:12px;position:relative;padding:6px 0 14px}
+.shipment-event::before {content:'';position:absolute;top:38px;left:15px;width:2px;height:calc(100% - 32px);background:var(--border)}
+.event-list li:last-child .shipment-event::before,.event-list li:has(+ li h3) .shipment-event::before {display:none}
+.event-icon {display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#edf1f6;color:#28251f}
+.shipment-event.tms .event-icon {background:#e4f4ed;color:#0e6753}
+.shipment-event.agent .event-icon {background:var(--stone);color:#28251f}
+.shipment-event.desk .event-icon {background:var(--stone);color:#28251f}
+.shipment-event.customer .event-icon {background:#fff0dd;color:#945313}
+.shipment-event strong {font-size:13px;font-weight:620}
+.shipment-event time,.shipment-event p {font-size:12px;color:#28251f}
+.shipment-event time {font-variant-numeric:tabular-nums;padding-top:2px}
+.shipment-event .event-meta {margin-top:2px;font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+@media(max-width:480px) {
+  .history-heading,.history-summary,.history-tabs,.history-form {padding-inline:14px}
+  .history-dialog .history-checked,.history-dialog .history-error {margin-inline:14px}
+  .event-list {padding-inline:14px 6px}
+  .shipment-event {gap:8px}
+  .history-tabs button {padding:6px}
+  .history-form input {font-size:16px}
+  .history-summary button {padding:7px}
+  .chat-head:has(.history-button) {gap:6px;padding:13px}
+}

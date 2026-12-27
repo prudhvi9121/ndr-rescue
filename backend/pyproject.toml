@@ -8,6 +8,7 @@ dependencies = [
   "httpx>=0.28,<1",
   "python-dotenv>=1.0,<2",
   "sqlalchemy>=2.0.40,<2.1",
+  "cryptography>=51.0.1",
 ]
 
 [dependency-groups]

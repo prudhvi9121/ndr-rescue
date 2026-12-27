@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>NDR layout checks</title>
+<style>
+  body {font: 14px system-ui; background:#eee; margin:12px}
+  iframe {display:block; border:0; margin-top:8px}
+  output {display:block; white-space:pre-wrap}
+</style>
+<h1>Responsive layout checks</h1>
+<p>Uses the current session. Open this page in the development server after signing in.</p>
+<output>Checking…</output>
+<iframe title="Viewport preview" src="/#dashboard"></iframe>
+<script type="module">
+  const preview = document.querySelector('iframe')
+  const report = document.querySelector('output')
+  const sizes = [[320,568],[360,800],[390,844],[430,932],[600,960],[621,880],[768,1024],
+    [820,1180],[844,390],[900,1200],[901,1200],[912,1368],[1024,768],[1061,768],[1280,800]]
+  const routes = {
+    dashboard: '.board .agenda', calendar: '.calendar-page .agenda', queue: '.delivery-panel',
+    desk: '.delivery-panel', conversations: '.archive table, .archive .empty',
+    analytics: '.kpi-cards, .analytics .empty', staff: '.directory'
+  }
+  const frame = () => new Promise(resolve => requestAnimationFrame(resolve))
+  async function ready(selector) {
+    const start = performance.now()
+    while (!preview.contentDocument.querySelector(selector)) {
+      if (preview.contentDocument.querySelector('.signin')) throw Error('Sign in first.')
+      if (performance.now() - start > 12000) throw Error('Missing ' + selector)
+      await frame()
+    }
+    await preview.contentDocument.fonts.ready
+  }
+  async function resize(w,h) {
+    preview.width = w
+    preview.height = h
+    await frame()
+    await frame()
+  }
+  async function run() {
+    const messages = []
+    let count = 0
+    await ready(routes.dashboard)
+    const doc = preview.contentDocument
+    const style = doc.createElement('style')
+    style.textContent = '* { transition:none!important; animation:none!important }'
+    doc.head.append(style)
+    for (const [page, selector] of Object.entries(routes)) {
+      if (!doc.querySelector('nav a[href="#'+page+'"]')) continue
+      preview.contentWindow.location.hash = page
+      await ready(selector)
+      const problems = new Map()
+      for (const [w,h] of sizes) {
+        await resize(w,h)
+        count++
+        const failures = new Set()
+        if (doc.documentElement.scrollWidth > doc.documentElement.clientWidth + 1) failures.add('page')
+        const menu = doc.querySelector('.phone-nav')
+        const compact = preview.contentWindow.matchMedia('(max-width:900px)').matches
+        if (Boolean(menu.offsetWidth) !== compact || Boolean(doc.querySelector('aside.rail').offsetWidth) === compact) failures.add('navigation')
+        for (const el of doc.querySelectorAll('main *, .rail nav')) {
+          if (!el.clientWidth || el.scrollWidth <= el.clientWidth + 2) continue
+          const css = getComputedStyle(el)
+          if (['auto','scroll'].includes(css.overflowX) || css.textOverflow === 'ellipsis') continue
+          if (el.clientWidth === 1 && css.clipPath !== 'none') continue // Screen-reader table headings.
+          if (el.matches('.metric-paper')) continue // Decorative shapes bleed off these cards.
+          failures.add(el.classList[0] || (el.tagName === 'TD' ? 'column '+(el.cellIndex+1) : el.tagName))
+        }
+        for (const key of failures) problems.set(key,[...(problems.get(key) || []),w])
+      }
+      messages.push(page+' '+(problems.size ? Array.from(problems,([name,list]) => name+' '+list.join(',')).join(' | ') : 'OK'))
+      report.textContent = messages.join('\n')
+    }
+    report.textContent += '\nCompleted '+count+' viewport checks'
+    preview.contentWindow.location.hash = 'dashboard'
+    const size = sizes.find(([width]) => width === Number(location.hash.slice(1)))
+    await resize(...(size || [390,844]))
+  }
+  run().catch(error => {report.textContent += '\n'+error.message})
+</script>
+</html>

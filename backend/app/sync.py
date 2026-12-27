@@ -4,9 +4,8 @@ import time
 
 import httpx
 
-from .db import save_snapshot
-
-TMS = "https://d2fx6o52qv8n2b.cloudfront.net"
+from .db import engine, metadata, save_snapshot
+from .tms import TMS, wait_for_request
 
 
 def public_fields(event):
@@ -23,10 +22,13 @@ def public_fields(event):
     }
 
 
-def fetch_page(client, page, sleep=time.sleep):
+def fetch_page(client, page, sleep=time.sleep, pace=None):
     for attempt in range(5):
         # One sequential importer per sandbox key. Pace retries as well as reads.
-        sleep(2.1)
+        if pace:
+            pace()
+        else:
+            sleep(2.1)
         try:
             response = client.get("/v1/ndr", params={"page": page, "status": "open", "per_page": 50})
         except httpx.TransportError:
@@ -44,7 +46,7 @@ def fetch_page(client, page, sleep=time.sleep):
         return response.json()
 
 
-def read_queue(client, sleep=time.sleep):
+def read_queue(client, sleep=time.sleep, pace=None):
     rows = {}
     page = 1
     seen = set()
@@ -52,7 +54,7 @@ def read_queue(client, sleep=time.sleep):
         if page in seen:
             raise ValueError("The TMS repeated a page.")
         seen.add(page)
-        body = fetch_page(client, page, sleep)
+        body = fetch_page(client, page, sleep, pace)
         for event in body["data"]:
             rows[event["ndr_id"]] = public_fields(event)
         print(f"Page {page} | {len(rows)} open cases", flush=True)
@@ -67,8 +69,9 @@ def main():
     if not key:
         raise SystemExit("Set TMS_API_KEY in backend/.env before syncing.")
     try:
+        metadata.create_all(engine)
         with httpx.Client(base_url=TMS, headers={"Authorization": f"Bearer {key}"}, timeout=15) as client:
-            rows = read_queue(client)
+            rows = read_queue(client, pace=wait_for_request)
         save_snapshot(rows)
     except (httpx.HTTPError, KeyError, ValueError, TypeError) as error:
         status = error.response.status_code if isinstance(error, httpx.HTTPStatusError) else type(error).__name__

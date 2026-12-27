@@ -1,5 +1,6 @@
 .env
 .env.*
+.address.key
 !.env.example
 .venv/
 __pycache__/
@@ -13,3 +14,26 @@ dist/
 *.jsonl
 *.zip
 .DS_Store
+
+# Local work, deployment state and verification artifacts
+.railway/
+output/
+tmp/
+*.key
+*.pem
+*.p12
+*.pfx
+*.csv
+*.xlsx
+*.pdf
+*.bak
+*.dump
+*.har
+*.jsonl.*
+pilot-results.json
+sample_conversations*
+coverage/
+.coverage
+*.local
+.vscode/
+.idea/

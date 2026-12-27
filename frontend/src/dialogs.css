@@ -1,0 +1,92 @@
+/* Shipment inspector and customer conversations */
+dialog {
+  margin:auto;padding:24px;width:min(440px,94vw);max-width:none;max-height:92dvh;
+  border-radius:22px;background:var(--paper);color:var(--ink);overscroll-behavior:contain;
+  box-shadow:0 25px 85px #1009353d,0 6px 20px #10093514;
+}
+dialog[open] {animation:enter .24s ease-out}
+dialog::backdrop {background:#17153661;backdrop-filter:blur(5px)}
+dialog button[aria-label^="Close"] {padding:7px;min-width:36px;min-height:36px;box-shadow:none;flex-shrink:0}
+.case-title {display:flex;align-items:center;gap:12px;min-width:0}
+.case-title .tile {width:44px;height:44px;border-radius:13px}
+.case-title p {font-size:12px}
+.case-title h2,.saved-head h2 {overflow-wrap:anywhere;font-size:18px}
+.case-detail .reason {margin-top:18px}
+.case-detail dl {padding:12px 0 18px;margin-top:16px;border-top:1px solid var(--border)}
+.case-detail dl div {display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:6px 0}
+.case-detail dt {flex-shrink:0}
+.case-detail dd {font-size:13px;font-weight:560;text-align:right;overflow-wrap:anywhere}
+.case-detail .begin {width:100%;min-height:45px}
+.conversation {padding:0;width:min(540px,95vw);height:min(740px,94dvh);max-height:96dvh}
+.conversation[open] {display:flex;flex-direction:column}
+.chat-head,.delivery-steps,.delivery-steps span,.chat-info,.chat-controls form,.quick,.address-row,.retry {display:flex;align-items:center;gap:10px}
+.chat-head {
+  gap:13px;padding:19px 21px;color:white;
+  background:var(--ink);
+}
+.chat-head>svg {box-sizing:content-box;padding:9px;border-radius:13px;background:#ffffff20;box-shadow:inset 0 0 0 1px #ffffff2a}
+.chat-head small {display:block;color:#f3f1ff;font-size:12px;margin-top:2px;overflow-wrap:anywhere}
+.chat-head button {background:#ffffff12;color:white;border-color:#ffffff35;min-height:36px}
+.chat-head button:hover:enabled {background:#ffffff2e;color:white;border-color:#ffffff70}
+.chat-head button:focus-visible {outline-color:#fff}
+.chat-note,.delivery-steps {padding:13px 21px;color:var(--muted);font-size:12px;border-bottom:1px solid var(--border)}
+.delivery-steps {gap:12px;justify-content:center;font-weight:600}
+.delivery-steps span {gap:5px}
+.delivery-steps .current,.bubble b,.chat-info strong {color:var(--emphasis)}
+.delivery-steps .done,.desk b {color:var(--success)}
+.transcript {
+  flex:1;min-height:100px;padding:21px;overflow:auto;overscroll-behavior:contain;
+  background:linear-gradient(160deg,var(--cream),var(--cream));
+}
+.bubble,.address-preview {
+  max-width:88%;width:fit-content;overflow-wrap:anywhere;margin-bottom:13px;
+  padding:12px 15px;background:white;border-radius:5px 16px 16px;border:1px solid var(--border);
+  color:var(--ink);font-size:13.5px;line-height:1.6;box-shadow:0 2px 5px #34296907;white-space:pre-wrap;
+}
+.bubble b,.address-preview strong {display:block;font-size:11.5px;font-weight:650;margin-bottom:3px}
+.bubble.customer {margin-left:auto;border-radius:16px 5px 16px 16px;color:white;background:var(--ink);border-color:transparent}
+.bubble.customer b,.bubble.customer time {color:#f8eada}
+.bubble.desk b {color:var(--success)}
+.address-preview {color:var(--success);border-color:#bde7da;border-radius:14px;background:#f0fff8}
+.return-preview {color:var(--danger);border-color:#f8d7de;background:#fff6f8}
+.chat-controls {border-top:1px solid var(--border);padding:15px 21px 20px;overflow:auto;max-height:52%;flex-shrink:0}
+.chat-controls:empty {display:none}
+.chat-info {justify-content:space-between;color:var(--muted);font-size:12px}
+.chat-info strong {padding:4px 9px;background:var(--wash);border-radius:7px;font-weight:600}
+.chat-info button,.quick button {font-size:12.5px;min-height:34px;padding:7px 11px}
+.timer-info {display:grid;gap:3px;margin-top:10px;color:var(--muted);font-size:12px}
+.quick {flex-wrap:wrap;margin-top:13px;gap:7px}
+.quick button {border-radius:19px;color:var(--emphasis);border-color:#a56987}
+.quick button:hover:enabled {background:var(--wash);border-color:#a56987}
+.quick .return-choice,.quick .return-choice:hover:enabled {color:var(--danger);border-color:#f6cbd5}
+.quick .return-choice:hover:enabled {background:#fff1f4}
+.chat-controls form,.retry {margin-top:15px}
+.retry button {flex-shrink:0}
+.conversation input {width:100%;border:1px solid var(--field);padding:10px 12px;border-radius:var(--control);font-weight:450;font-size:14px;min-height:43px}
+.conversation input:focus,.history-form input:focus {border-color:#a56987;outline:none;box-shadow:0 0 0 3px var(--wash)}
+.chat-controls form button {width:44px;height:44px;flex-shrink:0}
+.address-form {padding:22px;display:grid;align-content:start;gap:16px;overflow:auto}
+.address-form label {display:grid;gap:6px;font-size:13px;color:var(--body);font-weight:560;min-width:0;flex:1}
+.address-row button[type=submit] {flex:1}
+@media(max-width:580px) {
+  dialog {border-radius:18px}
+  .case-detail {padding:18px}
+  .case-detail dt,.case-detail dd {font-size:12px}
+  .transcript,.chat-controls,.address-form {padding:14px}
+  .chat-note,.delivery-steps {padding:10px 14px;font-size:11.5px}
+  .chat-head h2 {font-size:16px}
+  .chat-head small {font-size:11px}
+  .conversation input {font-size:16px}
+  .address-row button {padding-inline:9px}
+  .quick button,.chat-info button {min-height:38px}
+}
+@media(max-width:380px) {
+  .chat-head>svg {display:none}
+  .chat-controls .quick button {font-size:12px}
+  .case-title h2 {font-size:16px}
+}
+@media(max-height:510px) {
+  .conversation[open] {display:block}
+  .conversation .transcript {max-height:50dvh}
+  .chat-controls {max-height:none}
+}

@@ -1,0 +1,115 @@
+@font-face {
+  font-family:'DM Sans';
+  src:url('/dm-sans.woff2') format('woff2');
+  font-weight:100 1000;
+  font-display:swap;
+}
+:root {
+  --cream:#faf4e6;
+  --paper:#fffaf0;
+  --stone:#eee7da;
+  --pink:#f2b6d9;
+  --yellow:#f5d96c;
+  --green:#a2b16c;
+  --blue:#b6cbed;
+  --rail:clamp(185px,15.2vw,220px);
+  --gutter:clamp(25px,3.05vw,50px);
+  --pad:clamp(16px,1.7vw,30px);
+}
+.workspace {
+  width:min(100%,1720px);margin:0 auto;min-height:100dvh;
+  display:grid;grid-template-columns:var(--rail) minmax(0,1fr);
+  column-gap:var(--gutter);padding:var(--pad);
+  transition:grid-template-columns .25s ease;
+}
+.workspace>main,.workspace>.loading,.workspace>p,.workspace>.reload {grid-column:2;min-width:0}
+.workspace>main {width:100%;margin:0;padding:13px 4px 0 0;animation:enter .25s ease-out}
+.workspace>main.wrap,.workspace>.calendar-page {padding:22px 14px 32px 0}
+.rail {
+  position:sticky;top:var(--pad);align-self:start;z-index:4;grid-row:1/4;
+  min-width:0;height:calc(100dvh - 2 * var(--pad));background:#121212;color:#fff;
+  border-radius:19px;padding:24px 12px;display:flex;flex-direction:column;gap:32px;
+}
+.rail .wordmark {display:flex;justify-content:center;color:#fff}
+.rail .identity {color:inherit;letter-spacing:-1.5px;font-size:clamp(21px,1.78vw,27px);font-weight:650;gap:8px}
+.rail .identity img {width:30px}
+.collapse-rail {
+  position:absolute;right:-11px;top:32px;border:3px solid var(--ink);
+  display:grid;place-items:center;width:25px;height:25px;border-radius:50%;
+  color:var(--ink);background:var(--pink)
+}
+.collapse-rail:hover {background:var(--yellow)}
+.rail nav {display:flex;flex-direction:column;overflow-y:auto;scrollbar-width:none;gap:4px;padding-inline:4px}
+.rail nav small {color:#bdb9b5;font-size:13px;display:block;padding:6px 7px 8px}
+.rail nav small:not(:first-child) {margin-top:24px}
+.rail nav a,.rail nav button.history-button:not(.compact),.rail .account .exit {
+  display:flex;align-items:center;justify-content:flex-start;gap:12px;
+  position:relative;min-height:41px;padding:10px 8px 10px 13px;font-size:13px;letter-spacing:-.02em;
+  font-weight:440;color:#fcf8f1;line-height:1.3;border-radius:7px;white-space:nowrap;
+  box-shadow:none;background:transparent;border:0;margin:0;width:100%
+}
+.rail nav svg,.rail .account .exit svg {stroke-width:1.55}
+.rail nav a[aria-current],.rail nav a:hover,.rail nav button.history-button:hover:enabled,.rail .account .exit:hover {
+  color:var(--pink);background:#ffffff08
+}
+.rail nav a[aria-current]::before {content:'';position:absolute;top:8px;bottom:8px;left:1px;width:2px;background:var(--pink)}
+.rail .account {margin:auto 4px 0;display:grid;gap:0;grid-template-columns:auto 1fr;align-items:center}
+.rail .account .avatar {background:var(--pink);color:var(--ink);border:0;margin:0 10px}
+.rail .profile,.rail .profile strong {color:white;min-width:0}
+.rail .profile {color:#bbb6b2}
+.rail .account .exit {margin-top:13px;grid-column:1/-1}
+.rail .account .exit span {white-space:normal;text-align:left}
+.phone-nav,dialog.drawer:not([open]) {display:none}
+@media(min-width:901px) {
+  .workspace.slim {--rail:76px}
+  .slim .rail .identity span,.slim .rail nav a span,.slim .account .profile,.slim .exit span {display:none}
+  .slim .rail nav a,.slim .rail button.history-button:not(.compact),.slim .rail .account .exit {padding-inline:0;gap:0;font-size:0;justify-content:center}
+  .slim .rail nav small {font-size:0;padding:0}
+  .slim .rail .account {display:flex;flex-direction:column}
+}
+.utilities {position:relative;display:flex;justify-self:end;align-items:center;z-index:3}
+.utilities>button,.phone-nav button {
+  display:grid;place-items:center;position:relative;color:white;background:var(--ink);border-radius:50%;
+  width:38px;height:38px;margin-left:-1px
+}
+.utilities>button:hover,.utilities>button[aria-expanded=true] {color:var(--ink);background:var(--pink)}
+.utilities>button i {position:absolute;right:5px;top:5px;width:8px;height:8px;border-radius:50%;background:var(--pink);border:1px solid var(--ink)}
+.tool-popover {position:absolute;right:0;top:calc(100% + 10px);width:250px;background:var(--paper);border:1px solid var(--border);box-shadow:var(--lift);padding:18px;border-radius:16px;overflow-wrap:anywhere}
+.tool-popover h2 {margin-bottom:12px}
+.tool-popover a {display:block;margin-top:12px;font-size:13px;font-weight:600;text-decoration:underline}
+.tool-popover label {display:flex;gap:8px;align-items:center;margin-bottom:9px}
+.tool-popover input {accent-color:var(--ink)}
+@media(max-width:1150px) and (min-width:901px) {
+  .workspace {--rail:170px;--gutter:23px}
+  .rail {padding-inline:6px}
+  .rail nav a,.rail nav button.history-button:not(.compact) {font-size:12px;gap:9px}
+  .rail .identity {font-size:18px}
+  .rail .identity img {width:26px}
+  .rail .profile strong {max-width:81px}
+}
+@media(max-width:900px) {
+  .workspace {display:block;padding:0 18px 20px}
+  .workspace>aside.rail {display:none}
+  .workspace>main,.workspace>main.wrap,.workspace>.calendar-page {padding:10px 0 0}
+  .phone-nav {display:flex;align-items:center;justify-content:space-between;padding:17px 0}
+  dialog.rail.drawer {position:fixed;inset:10px auto 10px 10px;margin:0;height:calc(100dvh - 20px);max-height:none;width:min(285px,93vw);padding:22px 15px;border-radius:18px}
+  .drawer .wordmark {justify-content:flex-start;padding-left:12px}
+  .drawer .close-drawer {position:absolute;right:12px;top:22px;background:#282828;color:white;border:0}
+  .drawer nav {flex:1}
+  .drawer .account .exit {display:flex}
+  .drawer nav a {min-height:44px}
+  .drawer .account,.drawer .wordmark {flex-shrink:0}
+  .phone-nav button {width:44px;height:44px}
+}
+@media(max-width:900px) and (max-height:540px) {
+  dialog.rail.drawer {gap:12px;padding-block:12px;overflow-y:auto}
+  .drawer .close-drawer {top:10px}
+  .drawer nav {flex:none;overflow:visible}
+  .drawer nav small:not(:first-child) {margin-top:6px}
+}
+@media(max-width:580px) {
+  .workspace {padding-inline:13px}
+  .phone-nav {padding-block:13px}
+  .utilities>button {width:34px;height:34px}
+  .utilities>button svg {width:16px}
+}
