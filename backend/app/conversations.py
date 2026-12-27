@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 
 from . import activity, address, agent, analytics, auth, followup, payment, refusal, tms
 from .agent import ELIGIBLE, OPT_OUT, choices, opening, today_ist, turn
-from .db import cases, chats, chat_statuses, engine, history, outreach, queue_status
+from .db import cases, chats, chat_statuses, engine, history, outreach, queue_status, retire_report
 from .replies import say
 
 
@@ -189,6 +189,8 @@ def save(row, state, revision, guard_contact=False, staff=None):
         if not changed.rowcount:
             raise HTTPException(409, "Reopen the chat to see the latest proposal")
         activity.record_chat(conn, row.ndr_id, state, previous, staff=staff)
+        if state["status"] in {"scheduled", "rto"}:
+            retire_report(conn, row.ndr_id)
     return revision + 1
 
 

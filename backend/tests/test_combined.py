@@ -112,7 +112,8 @@ def test_two_confirmations_and_independent_retries(demo):
     done = api.post(PATH + "/retry", json={"revision": 8}).json()
     assert done["status"] == "scheduled" and done["revision"] == 9
     assert api.post(PATH).json() == done
-    assert get_snapshot(db)["cases"][0]["chat_status"] == "scheduled"
+    assert get_snapshot(db)["cases"] == []
+    assert api.get("/api/conversations").json()["N1"] == "scheduled"
     assert len(writes) == 5 and len(set(writes[1:])) == 1
     assert writes[1][0] == "reattempt" and writes[0][1] != writes[1][1]
     history = read_timeline(db, shipment["awb"])

@@ -92,7 +92,7 @@ function Details({ item, close, onStatus }) {
 }
 
 function useChatStatus(cases, enabled) {
-  const [updates, setUpdates] = useState({})
+  const [updates, setUpdates] = useState(null)
   const [offline, setOffline] = useState(false)
   useEffect(() => {
     if (!enabled) return
@@ -108,13 +108,14 @@ function useChatStatus(cases, enabled) {
         }
       } catch { if (active) setOffline(true) }
     }
+    refresh()
     const timer = setInterval(refresh, 5000)
     return () => { active = false; clearInterval(timer) }
   }, [enabled])
   const change = (id,value) => setUpdates(prev => ({...prev,[id]:value}))
-  const rows = useMemo(() => cases.map(item => updates[item.ndr_id] ?
+  const rows = useMemo(() => cases.map(item => updates?.[item.ndr_id] ?
     {...item, chat_status:updates[item.ndr_id]} : item),[cases,updates])
-  return {rows,offline,change}
+  return {rows,offline,change,statuses:updates}
 }
 
 function Queue({cases,desk,offline,open}) {
@@ -287,12 +288,12 @@ function App({user, account, openSecurity}) {
     return () => { active = false; clearInterval(timer) }
   }, [])
 
-  const {rows,offline,change} = useChatStatus(data?.cases || noCases, board || queue)
+  const {rows,offline,change,statuses} = useChatStatus(data?.cases || noCases, board || queue)
   const current = selected && (rows.find(r => r.ndr_id === selected.ndr_id) || selected)
   return <Workspace page={page} user={user} account={account}>
     {board ? <>
       {error && <p role="alert">Cannot refresh deliveries. Check the operations API.</p>}
-      {data ? <Dashboard cases={rows} categories={categories} user={user} monitor={monitor}
+      {data ? <Dashboard cases={rows} statuses={statuses} categories={categories} user={user} monitor={monitor}
         reload={load} loading={loading} open={setSelected} calendar={page === '#calendar'}
         date={date} setDate={setDate} activityScope={activityScope} setActivityScope={setActivityScope}
         prefs={prefs} setPrefs={setPrefs} offline={offline}/> :

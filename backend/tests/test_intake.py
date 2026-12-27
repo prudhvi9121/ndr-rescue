@@ -5,7 +5,7 @@ import pytest
 from sqlalchemy import create_engine, select
 
 from app import conversations, followup, intake, tms
-from app.db import chats, get_snapshot, metadata, outreach, save_snapshot
+from app.db import chats, get_snapshot, history, metadata, outreach, retire_report, save_snapshot
 from app.replies import COPY, LANGUAGES
 from app.sync import public_fields
 from app.timeline import read_timeline
@@ -44,7 +44,8 @@ def demo(monkeypatch, tmp_path):
         assert req.url.params["status"] == "open"
         page = int(req.url.params["page"])
         pages.append(page)
-        return httpx.Response(200, json={"data": rows[(page-1)*50:page*50], "total": len(rows)})
+        return httpx.Response(200, json={"data": rows[(page-1)*50:page*50], "total": len(rows),
+                                         "page": page, "next_page": page + 1 if page * 50 < len(rows) else None})
 
     monkeypatch.setattr(tms, "sandbox", lambda: httpx.Client(
         base_url="https://example.test", transport=httpx.MockTransport(handle)))
@@ -88,6 +89,71 @@ def test_edges_and_middle_pages_are_covered_even_after_restart(demo):
         db.dispose()
     assert pages[:3] == [1, 10, 2] and set(pages) == set(range(1, 11))
     assert intake.monitor(db)["counts"] == {"queued": 2}
+
+
+def test_sweep_archives_only_after_complete_scan_and_preserves_due_timer(demo):
+    db, rows, *_ = demo
+    assert poll(db) == {"sent": 1}
+    save_snapshot([public_fields(event()), public_fields(event("old", age=5000))], db)
+    before = get_snapshot(db)
+    rows.extend(event(f"N{i}", age=4000) for i in range(2, 52))
+    sweep = intake.QueueSweep()
+    # First poll above read a single page. A fresh rotation must see both new pages.
+    intake.scan_page(db, lambda: NOW, sweep=sweep)
+    assert get_snapshot(db) == before
+    intake.scan_page(db, lambda: NOW, sweep=sweep)
+    after = get_snapshot(db)
+    assert after["updated_at"] != before["updated_at"]
+    assert {c["ndr_id"] for c in after["cases"]} == {r["ndr_id"] for r in rows}
+    assert intake.monitor(db)["counts"] == {"sent": 1}
+    with db.connect() as conn:
+        assert "old" in conn.scalars(select(history.c.ndr_id)).all()
+        assert conn.scalar(select(chats.c.state))["followup"]["due_at"] == NOW + 300
+
+
+def test_sweep_preserves_last_snapshot_on_malformed_and_duplicate_pages(demo):
+    db, rows, *_ = demo
+    save_snapshot([public_fields(event("existing"))], db)
+    before = get_snapshot(db)
+    sweep = intake.QueueSweep()
+    rows[:] = [{"attempted_at": "invalid"}]
+    intake.scan_page(db, lambda: NOW, sweep=sweep)
+    assert get_snapshot(db) == before
+    rows[:] = [event(age=4000), event(age=4000)]
+    with pytest.raises(ValueError, match="shifted"):
+        intake.scan_page(db, lambda: NOW, sweep=sweep)
+    assert get_snapshot(db) == before
+    rows.clear()
+    intake.scan_page(db, lambda: NOW, sweep=sweep)
+    assert get_snapshot(db)["cases"] == []
+
+
+def test_sweep_discards_older_pages_when_a_booking_commits(demo):
+    db, rows, *_ = demo
+    rows[:] = [event(f"N{i}", age=4000) for i in range(51)]
+    save_snapshot([public_fields(r) for r in rows], db)
+    sweep = intake.QueueSweep()
+    intake.scan_page(db, lambda: NOW, sweep=sweep)
+    with db.begin() as conn:
+        retire_report(conn, "N0")
+    rows[0] = event("replacement", age=4000)
+    intake.scan_page(db, lambda: NOW, sweep=sweep)
+    assert len(get_snapshot(db)["cases"]) == 50
+    intake.scan_page(db, lambda: NOW, sweep=sweep)
+    assert {c["ndr_id"] for c in get_snapshot(db)["cases"]} == {r["ndr_id"] for r in rows}
+
+
+def test_sweep_resets_after_total_changes_or_incomplete_page():
+    sweep = intake.QueueSweep()
+    rows = [public_fields(event(str(i))) for i in range(51)]
+    first = {"data": rows[:50], "page": 1, "total": 52, "next_page": 2}
+    last = {"data": rows[50:], "page": 2, "total": 51, "next_page": None}
+    assert sweep.collect(1, first, rows[:50], None) is None
+    assert sweep.collect(2, last, rows[50:], None) is None
+    first["total"] = 51
+    assert sweep.collect(1, first, rows[:49], None) is None
+    assert sweep.collect(1, first, rows[:50], None) is None
+    assert len(sweep.collect(2, last, rows[50:], None)) == 51
 
 
 @pytest.mark.parametrize("reason,key,lang", [

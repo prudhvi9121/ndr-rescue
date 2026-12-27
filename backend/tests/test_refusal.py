@@ -112,7 +112,8 @@ def test_return_once_and_persist(demo):
     assert not writes and api.post(PATH).json()["flow"] == "rto"
     done = send(api, 2, "Confirm return").json()
     assert done["status"] == "rto" and "action_id" not in done
-    assert get_snapshot(db)["cases"][0]["chat_status"] == "rto"
+    assert get_snapshot(db)["cases"] == []
+    assert api.get("/api/conversations").json()["N1"] == "rto"
     assert api.post(PATH).json() == done
     assert send(api, 2, "yes").status_code == 409
     assert send(api, 4, "yes").status_code == 409

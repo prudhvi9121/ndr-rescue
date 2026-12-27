@@ -14,7 +14,7 @@ const isDesk = item => ['human','escalated'].includes(item.chat_status)
 const matches = (item,query,field) => (field === 'all' ? [item.awb,item.brand,item.ndr_id] : [item[field]])
   .some(value => value.toLowerCase().includes(query))
 
-function model(cases, categories, clock12) {
+function model(cases, categories, clock12, statuses) {
   const clock = new Intl.DateTimeFormat('en-IN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata',hourCycle:clock12 ? 'h12' : 'h23'})
   const brands = new Map(), days = new Map(), hours = Array(24).fill(0)
   const reasons = new Map()
@@ -31,12 +31,14 @@ function model(cases, categories, clock12) {
     return {...item,stamp,day,hour,clock:clock.format(stamp),label,icon,tint:Math.max(0,index),desk:isDesk(item)}
   }).sort((a,b) => b.stamp-a.stamp)
   const issues = categories.map(([key,label]) => [key,label,reasons.get(key) || 0]).sort((a,b) => b[2]-a[2])
+  // The conversation card includes completed chats that have left the open queue.
+  const conversations = statuses ? Object.values(statuses) : rows.map(r => r.chat_status).filter(Boolean)
   return {rows,days,summary:{
     total:rows.length, brands:[...brands].sort((a,b) => b[1]-a[1]), hours, issues,
     cod:rows.filter(r => r.payment === 'COD').length,
-    chats:rows.filter(r => r.chat_status).length,
+    chats:conversations.length,
     desk:rows.filter(r => r.desk).length,
-    booked:rows.filter(r => r.chat_status === 'scheduled').length
+    booked:conversations.filter(status => status === 'scheduled').length
   }}
 }
 
@@ -73,7 +75,7 @@ function DetailsCard({row,open}) {
   </section>
 }
 
-export function Dashboard({cases,categories,user,monitor,reload,loading,open,calendar,date,setDate,
+export function Dashboard({cases,statuses,categories,user,monitor,reload,loading,open,calendar,date,setDate,
   activityScope,setActivityScope,prefs,setPrefs,offline}) {
   const [query,setQuery] = useState('')
   const [field,setField] = useState('all')
@@ -81,7 +83,7 @@ export function Dashboard({cases,categories,user,monitor,reload,loading,open,cal
   const [scope,setScope] = useState('All')
   const [picked,pick] = useState('')
   const [limit,setLimit] = useState(24)
-  const {rows,days,summary} = useMemo(() => model(cases,categories,prefs.clock12),[cases,categories,prefs.clock12])
+  const {rows,days,summary} = useMemo(() => model(cases,categories,prefs.clock12,statuses),[cases,categories,prefs.clock12,statuses])
   const now = inIndia(Date.now())
   const hour = Number(now.slice(11,13))
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'

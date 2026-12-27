@@ -17,9 +17,9 @@ Open the live link supplied separately to the panel. Select **Agent** for the qu
 
 | Area | Implementation and limits |
 | --- | --- |
-| TMS integration | Paginated import, paced requests, bounded retries, idempotency keys and read-back. The queue is a snapshot. Refresh the import to reconcile closed cases. |
+| TMS integration | Paginated import, paced requests, bounded retries, idempotency keys and read-back. Verified reattempts and returns leave the open queue immediately. The active monitor also reconciles the open list after each complete rotation through TMS pages. Completed chats remain in **Conversations → Archived**. |
 | Conversation agent | English, Hinglish, Hindi and Tamil. Handles rescheduling, address and landmark correction with pincode checks, COD-to-prepaid requests and confirmed return to origin. Address correction and booking require separate confirmations. The TMS handles payment links and settlement. |
-| Follow-up | Web chat supports automatic first contact, one reminder and escalation. New automatic outreach is paused on the hosted sandbox. Set `AUTO_OUTREACH=1` before startup to monitor new failures in your own tenant. There is no outbound voice or SMS service. |
+| Follow-up | Web chat supports automatic first contact, one reminder and escalation. The hosted sandbox monitors new failures and posts the first message in the web chat for eligible cases. It skips historical failures and checks for opt-outs before contact. Set `AUTO_OUTREACH=1` before startup to monitor new failures in your own tenant. There is no outbound voice or SMS service. |
 | Operations | Queue filters, historical conversations, staff takeover, per-shipment timelines, contacted and resolved counts, rescue percentage, resolution time and cost estimates. A rescue requires delivery evidence after a recovery action. |
 | Safeguards | STOP suppresses further messaging. Refusals and abuse follow bounded response rules. The agent cannot authorize discounts or refunds. Only allowlisted words can reach the optional local model. Address drafts are encrypted. |
 | Evaluation | Both grading routes are enabled on the submitted deployment. The offline harness covers 300 examples. Brand-specific configuration and voice calls are outside this pilot. |
@@ -116,7 +116,9 @@ The project began locally. Git records commits on 21 and 27 December 2026. The 2
 | 25 Dec | Verified that correcting an address and booking a delivery require separate confirmations. | The same shipment recorded `ADDRESS_UPDATED` at 21:16:04 and `REATTEMPT_SCHEDULED` at 21:16:43. Other cases recorded `PAYMENT_LINK_SENT` at 21:22:32 and `RTO_CONFIRMED` at 21:33:05. [Reproduce the two-step workflow](https://github.com/prudhvi9121/ndr-rescue/blob/602f0d11b9313d4b9e4cdc0e4d3a8ea7556b8206/backend/tests/test_combined.py#L95-L126). |
 | 27 Dec | Published the operations console and agent. Verified both Railway grading routes in English, Hinglish, Hindi and Tamil. | [Implementation commit](https://github.com/prudhvi9121/ndr-rescue/commit/602f0d11b9313d4b9e4cdc0e4d3a8ea7556b8206) · [Repeated-confirmation test](https://github.com/prudhvi9121/ndr-rescue/blob/602f0d11b9313d4b9e4cdc0e4d3a8ea7556b8206/backend/tests/test_evaluation.py#L62-L71) · [Test and replay commands](#tests-and-pilot-replay) |
 
-On 27 December, the backend suite passed 284 tests, the frontend passed 2 tests and the production build succeeded. The [offline replay](backend/app/evaluate.py) passed all 300 unique cases. The live check used four separate sandbox shipments. The TMS recorded one booking per shipment even after a duplicate confirmation. The repository excludes private shipment identifiers, credentials and raw chat records.
+On 27 December, the backend suite passed 288 tests, the frontend passed 2 tests and the production build succeeded. The [offline replay](backend/app/evaluate.py) passed all 300 unique cases. The live check used four separate sandbox shipments. The TMS recorded one booking per shipment even after a duplicate confirmation. The repository excludes private shipment identifiers, credentials and raw chat records.
+
+In a separate end-to-end check, the monitor detected a new synthetic failure and posted one Hinglish greeting in 33 seconds. Confirmation produced a single booking and moved the conversation to the archive. The [monitor tests](backend/tests/test_intake.py) cover incomplete scans, overlapping bookings and reminder preservation.
 
 ## AI usage log
 

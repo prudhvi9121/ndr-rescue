@@ -44,7 +44,9 @@ The TMS holds the official shipment record. An AWB identifies the parcel. An NDR
 3. [main.py](backend/app/main.py) returns the saved queue. The key stays on the backend. The Vite development server forwards /api calls to FastAPI.
 4. [main.jsx](frontend/src/main.jsx) renders ten rows at a time, converts times to IST and applies filters locally. A missing language stays unknown.
 
-A full local snapshot is simple for 2,000 cases and avoids a sandbox call per click. A manual refresh can become stale. A changing feed can also shift between pages. The importer rejects a count mismatch, but equal counts cannot prove a consistent snapshot. For rollout, use recurring reconciliation, server-side filters and PostgreSQL with migrations. Keep durable history separate from this replaceable cache.
+The queue is a local snapshot so filtering 2,000 reports needs no per-click TMS request. When the TMS verifies a scheduled reattempt or return, the same transaction saves the chat and removes that report ID from the open queue. The history, chat and timeline remain searchable under **Conversations → Archived**. Changing an address alone leaves the attempt open.
+
+With `AUTO_OUTREACH=1`, the poller also reconciles changes made outside the dashboard. It keeps only sanitized rows from the latest visit to each open page. It discards incomplete sweeps when the reported total or local snapshot version changes. A full set of pages with the expected sizes and unique report count replaces the snapshot atomically. The dashboard checks the snapshot version every five seconds. A changed total, malformed page or failed request can delay reconciliation. An external change that swaps two IDs without changing the count may take another sweep to appear. The sandbox provides no point-in-time cursor. The shared TMS pacer covers both polling and user actions.
 
 ## Operations metrics
 

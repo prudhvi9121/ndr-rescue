@@ -63,17 +63,32 @@ def remember_reports(connection, ndr_id=None):
     connection.execute(history.insert().from_select(history.c.keys(), new))
 
 
+def touch_snapshot(connection):
+    connection.execute(syncs.delete())
+    connection.execute(syncs.insert().values(updated_at=datetime.now(timezone.utc).isoformat()))
+
+
+def retire_report(connection, ndr_id):
+    """Archive just the verified attempt, even if another attempt uses the same AWB."""
+    remember_reports(connection, ndr_id)
+    if connection.execute(cases.delete().where(cases.c.ndr_id == ndr_id)).rowcount:
+        touch_snapshot(connection)
+
+
+def replace_snapshot(connection, rows):
+    """Publish a complete queue in the caller's transaction, retaining prior attempts."""
+    remember_reports(connection)
+    connection.execute(cases.delete())
+    if rows:
+        connection.execute(cases.insert(), rows)
+        remember_reports(connection)
+    touch_snapshot(connection)
+
+
 def save_snapshot(rows, database=engine):
-    """Replace the read-only cache atomically after every page has arrived."""
     metadata.create_all(database)
     with database.begin() as connection:
-        remember_reports(connection)
-        connection.execute(cases.delete())
-        if rows:
-            connection.execute(cases.insert(), rows)
-            remember_reports(connection)
-        connection.execute(syncs.delete())
-        connection.execute(syncs.insert().values(updated_at=datetime.now(timezone.utc).isoformat()))
+        replace_snapshot(connection, rows)
 
 
 def queue_status(status, address_verified, timer=None):

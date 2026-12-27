@@ -123,7 +123,8 @@ def test_api_confirmation_persistence_and_retry(api):
     done = client.post("N1/retry", json={"revision": 3}).json()
     assert len(calls) == 2 and calls[0] == calls[1]
     assert done["status"] == "scheduled" and done["messages"][-1]["sender"] == "agent"
-    assert get_snapshot(db)["cases"][0]["chat_status"] == "scheduled"
+    assert [case["ndr_id"] for case in get_snapshot(db)["cases"]] == ["N2"]
+    assert client.get("").json()["N1"] == "scheduled"
     save_snapshot([], db)
     assert client.post("N1").json() == done
 
