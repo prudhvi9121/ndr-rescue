@@ -2,7 +2,7 @@
 
 NDR Rescue helps an operations desk resolve failed deliveries. Each non-delivery report (NDR) starts a conversation about a particular delivery attempt. The agent asks what the customer wants, checks the proposed change, and verifies the transport management system (TMS) record before reporting success.
 
-[Discovery and pilot measures](docs/discovery.md) · [Architecture, data model and trade-offs](ARCHITECTURE.md) · [Evaluation API](#evaluation-api)
+[Discovery and pilot measures](docs/discovery.md) · [Architecture, data model and trade-offs](ARCHITECTURE.md) · [Evaluation API](#evaluation-api) · [Development history](#development-history)
 
 ## Test access
 
@@ -98,13 +98,25 @@ node --test tests/session.test.mjs
 npm.cmd run build
 ```
 
-All 300 supplied examples passed the offline replay with simulated TMS responses and a fixed reference date. This measures agreement on the provided examples. On 27 December 2026, four live sandbox rescheduling conversations on Railway, one per supported language, each produced exactly one scheduled event after repeated confirmation. Lost responses were tested in simulation.
+The replay uses simulated TMS responses and a fixed reference date. It measures agreement on the provided examples. The [lost-response test](backend/tests/test_evaluation.py#L296) simulates an unavailable read-back after a successful write and checks that retrying produces no second booking.
 
 ## Deployment
 
 The [Dockerfile](Dockerfile) builds the React frontend and serves it with FastAPI in one Railway service. Use one worker and one replica, generate the HTTPS domain and mount a persistent volume at `/data`. Provide `TMS_API_KEY` and a stable, privately generated Fernet `ADDRESS_KEY` through service variables. Keep both outside the image. The entry point imports the first snapshot and serves `/api/health` for monitoring. Reuse the same volume and encryption key on redeployment.
 
 Set `EVAL_ENABLED=1` for grading. Only set `SANDBOX_ROLE_PICKER=1` for a disposable sandbox where every visitor may have full admin privileges. The image defaults to paused outreach, private sign-in, disabled evaluation and no local model. For a private deployment, provision staff using the account command inside the running service.
+
+## Development history
+
+The project began locally. Git records commits on 21 and 27 December 2026. The 25 December milestone comes from sandbox event timestamps. All times below are IST. The linked tests reproduce the workflows with simulated data. The original event records remain in the sandbox.
+
+| Date | Milestone | Evidence |
+| --- | --- | --- |
+| 21 Dec | Built the read-only queue and paginated TMS import. A separate sandbox check recorded a reattempt at 23:49:29. | [Initial source and queue tests](https://github.com/prudhvi9121/ndr-rescue/commit/37ca7475359d5e5b5dc418bcf73818927a22e9ea) |
+| 25 Dec | Verified that correcting an address and booking a delivery require separate confirmations. | The same shipment recorded `ADDRESS_UPDATED` at 21:16:04 and `REATTEMPT_SCHEDULED` at 21:16:43. Other cases recorded `PAYMENT_LINK_SENT` at 21:22:32 and `RTO_CONFIRMED` at 21:33:05. [Reproduce the two-step workflow](https://github.com/prudhvi9121/ndr-rescue/blob/602f0d11b9313d4b9e4cdc0e4d3a8ea7556b8206/backend/tests/test_combined.py#L95-L126). |
+| 27 Dec | Published the operations console and agent. Verified both Railway grading routes in English, Hinglish, Hindi and Tamil. | [Implementation commit](https://github.com/prudhvi9121/ndr-rescue/commit/602f0d11b9313d4b9e4cdc0e4d3a8ea7556b8206) · [Repeated-confirmation test](https://github.com/prudhvi9121/ndr-rescue/blob/602f0d11b9313d4b9e4cdc0e4d3a8ea7556b8206/backend/tests/test_evaluation.py#L62-L71) · [Test and replay commands](#tests-and-pilot-replay) |
+
+On 27 December, the backend suite passed 284 tests, the frontend passed 2 tests and the production build succeeded. The [offline replay](backend/app/evaluate.py) passed all 300 unique cases. The live check used four separate sandbox shipments. The TMS recorded one booking per shipment even after a duplicate confirmation. The repository excludes private shipment identifiers, credentials and raw chat records.
 
 ## AI usage log
 
